@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -336,8 +337,6 @@ internal fun demuDaysLeft(epochSec: Long): String {
 }
 
 private fun demuPad2(value: Int): String = if (value < 10) "0$value" else "$value"
-import top.yukonga.miuix.kmp.icon.extended.Contacts
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 设置页账户入口卡：Steps 当前样式（48dp 头像 + 昵称 17sp SemiBold +
