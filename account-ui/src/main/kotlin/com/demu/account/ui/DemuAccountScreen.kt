@@ -1,5 +1,6 @@
 package com.demu.account.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +82,11 @@ fun DemuAccountScreen(
     embedded: Boolean = false,
 ) {
     var mode by remember { mutableStateOf(initialMode) }
+    // 三级页（注册 / 重置密码）返回登录，登录页本身由调用方决定是否关闭
+    BackHandler(enabled = mode != DemuAuthMode.Login) {
+        mode = DemuAuthMode.Login
+        formError = null
+    }
     var identifier by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -227,8 +233,7 @@ fun DemuAccountScreen(
         val scroll = MiuixScrollBehavior()
         if (!embedded) {
             TopAppBar(
-                title = "Demu 账户",
-                largeTitle = "Demu 账户",
+                title = "",
                 scrollBehavior = scroll,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
@@ -253,36 +258,26 @@ fun DemuAccountScreen(
                     .padding(top = 8.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(8.dp))
-                BrandHeader(subtitle)
-                Spacer(Modifier.height(20.dp))
-
-                Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
-                    Column(Modifier.padding(18.dp)) {
+                Spacer(Modifier.height(16.dp))
+                // DemuSteps 同款：大标题在卡片外，卡片里只放表单
                 Text(
-                    text = when (mode) {
-                        DemuAuthMode.Login -> "登录你的 Demu 账户"
-                        DemuAuthMode.Register -> "注册你的 Demu 账户"
-                        DemuAuthMode.Reset -> "重置密码"
-                    },
-                    style = MiuixTheme.textStyles.title1,
-                    color = MiuixTheme.colorScheme.onBackground,
+                    text = "Demu 账户",
+                    fontSize = 30.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    text = when (mode) {
-                        DemuAuthMode.Login -> "登录后设备与配置统一归入你的 Demu 账户"
-                        DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
-                        DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
-                    },
-                    style = MiuixTheme.textStyles.body2,
+                    text = subtitle,
+                    fontSize = 14.sp,
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
+
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp)) {
 
                 formError?.let { message ->
                     Text(
