@@ -28,6 +28,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
+    implementation("top.yukonga.miuix.kmp:miuix-preference-android:0.9.4")
 }
 
 kotlin {
