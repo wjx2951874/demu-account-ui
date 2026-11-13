@@ -82,11 +82,6 @@ fun DemuAccountScreen(
     embedded: Boolean = false,
 ) {
     var mode by remember { mutableStateOf(initialMode) }
-    // 三级页（注册 / 重置密码）返回登录，登录页本身由调用方决定是否关闭
-    BackHandler(enabled = mode != DemuAuthMode.Login) {
-        mode = DemuAuthMode.Login
-        formError = null
-    }
     var identifier by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
@@ -97,6 +92,11 @@ fun DemuAccountScreen(
     var loading by remember { mutableStateOf(false) }
     var cooldown by remember { mutableIntStateOf(0) }
     var formError by remember { mutableStateOf<String?>(null) }
+    // 三级页（注册 / 重置密码）返回登录，登录页本身由调用方决定是否关闭
+    BackHandler(enabled = mode != DemuAuthMode.Login) {
+        mode = DemuAuthMode.Login
+        formError = null
+    }
     val scope = rememberCoroutineScope()
 
     fun resetError() {
