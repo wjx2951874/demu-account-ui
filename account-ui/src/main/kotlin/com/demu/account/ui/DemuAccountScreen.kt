@@ -77,6 +77,9 @@ fun DemuAccountScreen(
     onClose: () -> Unit,
     subtitle: String = "一个账户，连接 DemuSteps、DemuConnect 等所有服务",
     initialMode: DemuAuthMode = DemuAuthMode.Login,
+    showRegister: Boolean = true,
+    showReset: Boolean = true,
+    embedded: Boolean = false,
 ) {
     var mode by remember { mutableStateOf(initialMode) }
     var identifier by remember { mutableStateOf("") }
@@ -233,20 +236,22 @@ fun DemuAccountScreen(
             .background(MiuixTheme.colorScheme.surface),
     ) {
         val scroll = MiuixScrollBehavior()
-        TopAppBar(
-            title = "Demu 账户",
-            largeTitle = "Demu 账户",
-            scrollBehavior = scroll,
-            navigationIcon = {
-                IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = MiuixIcons.Back,
-                        contentDescription = "返回",
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
-            },
-        )
+        if (!embedded) {
+            TopAppBar(
+                title = "Demu 账户",
+                largeTitle = "Demu 账户",
+                scrollBehavior = scroll,
+                navigationIcon = {
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            imageVector = MiuixIcons.Back,
+                            contentDescription = "返回",
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+            )
+        }
 
         Box(Modifier.fillMaxSize()) {
             Column(
@@ -320,7 +325,7 @@ fun DemuAccountScreen(
                             enabled = !loading,
                         )
                         Spacer(Modifier.height(2.dp))
-                        Row(
+                        if (showReset) Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
@@ -346,16 +351,18 @@ fun DemuAccountScreen(
                         ) {
                             Text("登录")
                         }
-                        Spacer(Modifier.height(10.dp))
-                        TextButton(
-                            text = "没有账户？注册一个",
-                            onClick = {
-                                mode = DemuAuthMode.Register
-                                formError = null
-                            },
-                            colors = ButtonDefaults.textButtonColors(),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (showRegister) {
+                            Spacer(Modifier.height(10.dp))
+                            TextButton(
+                                text = "没有账户？注册一个",
+                                onClick = {
+                                    mode = DemuAuthMode.Register
+                                    formError = null
+                                },
+                                colors = ButtonDefaults.textButtonColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     DemuAuthMode.Register -> {
