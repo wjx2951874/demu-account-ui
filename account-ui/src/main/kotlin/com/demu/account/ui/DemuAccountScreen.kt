@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -479,7 +480,7 @@ fun DemuAccountScreen(
                         .background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.primary)
+                    CircularProgressIndicator()
                 }
             }
         }
