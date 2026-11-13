@@ -1,5 +1,9 @@
 package com.demu.account.ui
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +20,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +67,7 @@ fun DemuAccountEntry(
             if (avatar != null) {
                 avatar(48)
             } else {
-                DemuAccountAvatar(profile.displayName, 48)
+                DemuAccountAvatar(profile.displayName, 48, profile.avatarUrl)
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -169,7 +177,7 @@ fun DemuAccountPage(
                         .padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DemuAccountAvatar(profile.displayName, 80)
+                    DemuAccountAvatar(profile.displayName, 80, profile.avatarUrl)
                     Spacer(Modifier.width(18.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -286,21 +294,44 @@ private fun AccountInfoRow(label: String, value: String) {
 
 /** 头像：没有自定义图片时用 Miuix 联系人图标（Steps 有 DemuAvatar 时可传入 entry 的 avatar 槽）。 */
 @Composable
-fun DemuAccountAvatar(name: String, size: Int) {
+fun DemuAccountAvatar(name: String, size: Int, avatarUrl: String = "") {
+    val bitmap = remember(avatarUrl) { demuDecodeAvatar(avatarUrl) }
     Box(
         modifier = Modifier
             .size(size.dp)
-            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.10f), CircleShape),
+            .clip(CircleShape)
+            .background(
+                if (bitmap == null) MiuixTheme.colorScheme.primary.copy(alpha = 0.10f)
+                else MiuixTheme.colorScheme.primary
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = MiuixIcons.Contacts,
-            contentDescription = name,
-            tint = MiuixTheme.colorScheme.primary,
-            modifier = Modifier.size((size * 0.62f).dp),
-        )
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                imageVector = MiuixIcons.Contacts,
+                contentDescription = name,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.size((size * 0.62f).dp),
+            )
+        }
     }
 }
+
+/** users.avatar 是 data URL（base64 PNG/JPEG），解码成 Bitmap；失败返回 null 走图标兜底 */
+private fun demuDecodeAvatar(url: String): Bitmap? = runCatching {
+    if (url.isBlank()) return null
+    val base64 = if (url.startsWith("data:")) url.substringAfter("base64,", "") else ""
+    if (base64.isBlank()) return null
+    val bytes = Base64.decode(base64, Base64.DEFAULT)
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+}.getOrNull()
 
 /** 纯 Kotlin 日期格式化，避免 Android-only 的 java.text 破坏 Compose Web。 */
 internal fun demuFormatDate(epochSec: Long): String {
