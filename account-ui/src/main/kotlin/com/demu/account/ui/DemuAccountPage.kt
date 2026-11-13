@@ -1,7 +1,6 @@
 package com.demu.account.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,81 +19,112 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 统一的登录后账户态。Steps / Connect / Schedule 三端共用同一套展示，
- * 字段与 DemuSteps SettingsTab 的账户区、DemuConnect AccountScreen 保持一致：
- * 头像 + 昵称 + @用户名 + 邮箱 + 注册时间，会员端再叠加有效期与续期入口。
+ * 设置页账户入口卡：Steps 当前样式（48dp 头像 + 昵称 17sp SemiBold +
+ * 用户名 13sp + 右侧 Miuix 箭头，整卡可点）。调用方直接放进分组，不要再包 Card。
  */
-data class DemuProfile(
-    val username: String = "",
-    val nickname: String = "",
-    val email: String = "",
-    val createdAt: String = "",
-    val vip: Boolean = false,
-    val vipExpire: Long = 0L,
-) {
-    val displayName: String get() = nickname.ifBlank { username.ifBlank { email } }
-    val subLine: String
-        get() = buildString {
-            if (username.isNotBlank()) append("@$username")
-            if (email.isNotBlank()) {
-                if (isNotEmpty()) append(" · ")
-                append(email)
-            }
-        }
-}
-
-/** 设置页里那一行账户入口：头像 + 昵称 + 副说明 + 箭头，整行可点 */
 @Composable
 fun DemuAccountEntry(
     profile: DemuProfile,
-    subtitle: String,
+    subtitle: String = "",
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    avatar: (@Composable (Int) -> Unit)? = null,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DemuAccountAvatar(profile.displayName, 44)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = profile.displayName.ifBlank { "Demu 账户" },
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+    Card(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (avatar != null) {
+                avatar(48)
+            } else {
+                DemuAccountAvatar(profile.displayName, 48)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = profile.displayName.ifBlank { "Demu 账户" },
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = subtitle.ifBlank { profile.username.ifBlank { "-" } },
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                modifier = Modifier.size(18.dp),
             )
         }
-        Text(
-            text = "›",
-            fontSize = 20.sp,
-            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-        )
     }
 }
 
-/** 账户详情二级页（登录态），版式同 DemuConnect AccountScreen */
+/** 未登录入口卡：同 Steps 当前样式，纯文字，不放大头像。 */
+@Composable
+fun DemuAccountLoginEntry(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = "登录 / 注册 Demu 账户",
+    subtitle: String = "登录后可跨设备同步账户与刷步配置",
+) {
+    Card(modifier = modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 80.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                )
+            }
+            Icon(
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+/** 账户详情二级页（登录态），版式严格对齐 DemuSteps 当前账户信息页。 */
 @Composable
 fun DemuAccountPage(
     profile: DemuProfile,
@@ -102,63 +133,88 @@ fun DemuAccountPage(
     onActivate: (() -> Unit)? = null,
     logoutHint: String = "退出只清除本机登录态，配置仍保留在本机。",
 ) {
+    val scroll = MiuixScrollBehavior()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface),
     ) {
-        val scroll = MiuixScrollBehavior()
         TopAppBar(
-            title = "Demu 账户",
-            largeTitle = "Demu 账户",
+            title = "账户信息",
+            largeTitle = "账户信息",
             scrollBehavior = scroll,
-            navigationIcon = { TextButton("返回", onClick = onBack) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = MiuixIcons.Back,
+                        contentDescription = "返回",
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            },
         )
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp),
         ) {
             Spacer(Modifier.height(8.dp))
-            SmallTitle("Demu 账户")
-            Card(modifier = Modifier.fillMaxWidth()) {
+            // 大账户卡：80dp 头像 + 24dp 内边距 + 24dp 圆角，昵称 22sp Bold
+            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DemuAccountAvatar(profile.displayName, 56)
-                    Spacer(Modifier.width(14.dp))
+                    DemuAccountAvatar(profile.displayName, 80)
+                    Spacer(Modifier.width(18.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = profile.displayName.ifBlank { "Demu 账户" },
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        if (profile.subLine.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = profile.username.ifBlank { "-" },
+                            fontSize = 14.sp,
+                            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (profile.email.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                text = profile.subLine,
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                            )
-                        }
-                        if (profile.createdAt.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = "注册时间 ${profile.createdAt.replace("T", " ").take(16)}",
-                                fontSize = 11.sp,
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                text = profile.email,
+                                fontSize = 14.sp,
+                                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
             }
 
+            Spacer(Modifier.height(16.dp))
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    AccountInfoRow("邮箱", profile.email.ifBlank { "-" })
+                    AccountInfoRow("用户名", profile.username.ifBlank { "-" })
+                    AccountInfoRow(
+                        "注册时间",
+                        profile.createdAt.replace("T", " ").take(16).ifBlank { "-" },
+                    )
+                }
+            }
+
             if (onActivate != null) {
                 Spacer(Modifier.height(12.dp))
-                SmallTitle("会员")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                         Text(
@@ -188,14 +244,15 @@ fun DemuAccountPage(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-            Card(modifier = Modifier.fillMaxWidth()) {
-                TextButton(
-                    text = "退出登录",
-                    onClick = onLogout,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            Spacer(Modifier.height(24.dp))
+            TextButton(
+                text = "退出登录",
+                onClick = onLogout,
+                colors = ButtonDefaults.textButtonColors(
+                    textColor = MiuixTheme.colorScheme.error,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = logoutHint,
@@ -207,7 +264,27 @@ fun DemuAccountPage(
     }
 }
 
-/** 头像：有网图时用网图，没有就用 Miuix 联系人图标（与 DemuConnect 一致） */
+@Composable
+private fun AccountInfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = label, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = value,
+            fontSize = 13.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 头像：没有自定义图片时用 Miuix 联系人图标（Steps 有 DemuAvatar 时可传入 entry 的 avatar 槽）。 */
 @Composable
 fun DemuAccountAvatar(name: String, size: Int) {
     Box(
@@ -225,14 +302,30 @@ fun DemuAccountAvatar(name: String, size: Int) {
     }
 }
 
+/** 纯 Kotlin 日期格式化，避免 Android-only 的 java.text 破坏 Compose Web。 */
 internal fun demuFormatDate(epochSec: Long): String {
     if (epochSec <= 0) return "—"
-    val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
-    return fmt.format(java.util.Date(epochSec * 1000))
+    val days = epochSec / 86400L
+    val z = days + 719468L
+    val era = (if (z >= 0) z else z - 146096L) / 146097L
+    val doe = z - era * 146097L
+    val yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
+    val y = yoe + era * 400L
+    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+    val mp = (5L * doy + 2L) / 153L
+    val d = doy - (153L * mp + 2L) / 5L + 1L
+    val m = mp + if (mp < 10L) 3L else -9L
+    val year = y + if (m <= 2L) 1L else 0L
+    return "$year-${pad2(m.toInt())}-${pad2(d.toInt())}"
 }
 
 internal fun demuDaysLeft(epochSec: Long): String {
-    val diff = epochSec * 1000 - System.currentTimeMillis()
+    val now = currentEpochSeconds()
+    val diff = epochSec - now
     if (diff <= 0) return "已到期"
-    return "${(diff / (24 * 3600 * 1000L)).toInt()} 天"
+    return "${(diff / 86400L).toInt()} 天"
 }
+
+private fun pad2(value: Int): String = if (value < 10) "0$value" else "$value"
+
+private fun currentEpochSeconds(): Long = System.currentTimeMillis() / 1000L

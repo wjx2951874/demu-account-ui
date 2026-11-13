@@ -254,26 +254,36 @@ fun DemuAccountScreen(
                     .padding(top = 8.dp, bottom = 40.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(24.dp))
-                // 与 DemuSteps 登录页一致：大标题在卡片外，卡片内只放表单
+                Spacer(Modifier.height(8.dp))
+                BrandHeader(subtitle)
+                Spacer(Modifier.height(20.dp))
+
+                Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                    Column(Modifier.padding(18.dp)) {
                 Text(
-                    text = "Demu 账户",
-                    fontSize = 30.sp,
+                    text = when (mode) {
+                        DemuAuthMode.Login -> "登录你的 Demu 账户"
+                        DemuAuthMode.Register -> "注册你的 Demu 账户"
+                        DemuAuthMode.Reset -> "重置密码"
+                    },
+                    style = MiuixTheme.textStyles.title1,
+                    color = MiuixTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = subtitle,
-                    fontSize = 14.sp,
+                    text = when (mode) {
+                        DemuAuthMode.Login -> "登录后设备与配置统一归入你的 Demu 账户"
+                        DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
+                        DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
+                    },
+                    style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(24.dp))
-
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(20.dp)) {
+                Spacer(Modifier.height(20.dp))
 
                 formError?.let { message ->
                     Text(
