@@ -493,7 +493,8 @@ private fun DemuSheetDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(DialogDefaults.backgroundColor())
                     .clickable(
