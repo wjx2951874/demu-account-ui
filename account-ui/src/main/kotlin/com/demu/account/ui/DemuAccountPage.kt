@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -89,11 +90,14 @@ fun DemuAccountPage(
     onSendEmailCode: (suspend (target: String, newEmail: String) -> String)? = null,
     /** 提交换绑：oldCode 旧邮箱验证码 + newCode 新邮箱验证码 + newEmail；成功返回最新资料，失败抛异常 */
     onChangeEmail: (suspend (oldCode: String, newCode: String, newEmail: String) -> DemuProfile)? = null,
+    /** 修改密码：旧密码 + 新密码；成功返回提示文案，失败抛异常 */
+    onChangePassword: (suspend (oldPassword: String, newPassword: String) -> String)? = null,
     savingNickname: Boolean = false,
     logoutHint: String = "",
 ) {
     val scope = rememberCoroutineScope()
     var showEmailChange by remember { mutableStateOf(false) }
+    var showPwdChange by remember { mutableStateOf(false) }
     var emailOverride by remember { mutableStateOf("") }
     val currentEmail = emailOverride.ifBlank { profile.email }
     val scroll = MiuixScrollBehavior()
@@ -139,9 +143,9 @@ fun DemuAccountPage(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
                     if (onUpdateNickname != null) {
-                        ArrowPreference(
+                        DemuValueRow(
                             title = "昵称",
-                            summary = profile.nickname.takeIf { it.isNotBlank() } ?: "点击修改",
+                            value = profile.nickname.takeIf { it.isNotBlank() } ?: "点击修改",
                             onClick = {
                                 nicknameInput = profile.nickname
                                 editNickname = true
@@ -149,13 +153,16 @@ fun DemuAccountPage(
                         )
                     }
                     if (onSendEmailCode != null && onChangeEmail != null) {
-                        ArrowPreference(
+                        DemuValueRow(
                             title = "邮箱",
-                            summary = currentEmail.ifBlank { "点击换绑" },
+                            value = currentEmail.ifBlank { "点击换绑" },
                             onClick = { showEmailChange = true },
                         )
                     } else {
                         AccountInfoRow("邮箱", currentEmail.ifBlank { "-" })
+                    }
+                    if (onChangePassword != null) {
+                        DemuValueRow(title = "修改密码", value = "", onClick = { showPwdChange = true })
                     }
                     AccountInfoRow("用户名", profile.username.ifBlank { "-" })
                     AccountInfoRow("注册时间", profile.createdAt.replace("T", " ").take(16).ifBlank { "-" })
@@ -364,33 +371,171 @@ fun DemuAccountPage(
                 }
             }
         }
+
+        // ---------- 修改密码弹窗 ----------
+        if (showPwdChange) {
+            var oldPwd by remember { mutableStateOf("") }
+            var newPwd by remember { mutableStateOf("") }
+            var confirmPwd by remember { mutableStateOf("") }
+            var busy by remember { mutableStateOf(false) }
+            var hint by remember { mutableStateOf("") }
+            DemuSheetDialog(title = "修改密码", onDismiss = { if (!busy) showPwdChange = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (hint.isNotBlank()) {
+                        Text(hint, style = MiuixTheme.textStyles.body2, color = DialogDefaults.summaryColor())
+                    }
+                    TextField(
+                        value = oldPwd,
+                        onValueChange = { oldPwd = it },
+                        label = "当前密码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = newPwd,
+                        onValueChange = { newPwd = it },
+                        label = "新密码（至少 6 位）",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = confirmPwd,
+                        onValueChange = { confirmPwd = it },
+                        label = "确认新密码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showPwdChange = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "保存",
+                            onClick = {
+                                when {
+                                    newPwd.length < 6 -> hint = "新密码至少 6 位"
+                                    newPwd != confirmPwd -> hint = "两次输入的新密码不一致"
+                                    else -> {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                onChangePassword?.invoke(oldPwd, newPwd)
+                                                showPwdChange = false
+                                            } catch (e: Exception) {
+                                                hint = e.message ?: "修改失败"
+                                            }
+                                            busy = false
+                                        }
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && oldPwd.isNotBlank() && newPwd.isNotBlank() && confirmPwd.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 
-/** 官方 OverlayDialog 底部贴边弹窗（与 DemuSteps HyperDialog 同款）：imePadding 让内容跟随键盘上移 */
+/**
+ * 底部弹窗：不用 OverlayDialog 的 Popup（Popup 收不到 IME inset，键盘一弹就飘到屏幕中间），
+ * 改为在主窗口内自绘遮罩 + 底部贴边面板；edge-to-edge 下 `imePadding()` 让面板底边精确贴在键盘上沿。
+ */
 @Composable
 private fun DemuSheetDialog(
     title: String,
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OverlayDialog(
-        show = true,
-        title = title,
-        onDismissRequest = onDismiss,
-        outsideMargin = DpSize(DialogDefaults.outsideMargin.width, 24.dp),
-        insideMargin = DialogDefaults.insideMargin,
-        maxWidth = DialogDefaults.MaxWidth,
-        largeScreen = false,
-        cornerRadius = null,
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding(),
+                .imePadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(MiuixTheme.colorScheme.surface)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {}
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
+        ) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+/** 值在右侧箭头左边的一行（昵称/邮箱/修改密码）：整行可点 */
+@Composable
+private fun DemuValueRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .heightIn(min = 52.dp)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.weight(1f))
+        if (value.isNotBlank()) {
+            Text(
+                text = value,
+                fontSize = 13.sp,
+                color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Icon(
+            imageVector = MiuixIcons.ChevronForward,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
