@@ -457,11 +457,13 @@ fun DemuAccountPage(
 
 
 /**
- * 底部弹窗 —— 直接用 Miuix 官方 `OverlayDialog`（DemuSteps 的 HyperDialog 同款）：
- * 官方自带的模糊背景、遮罩、圆角、滑入动画都保留，不自绘。
+ * 底部输入弹窗 —— 用真正的全屏 `Dialog` 窗口（不是 Miuix OverlayDialog 的 Popup）：
  *
- * 位置交给官方 + 系统：`largeScreen=false` 让面板贴屏幕底，输入法弹出时 Popup 窗口被系统上推，
- * 正好停在键盘上沿。**这里绝不能再加 imePadding()** —— 那会和系统的上推叠加，把面板甩到屏幕中间。
+ * - `usePlatformDefaultWidth=false` + `decorFitsSystemWindows=false`：Dialog 窗口铺满全屏，
+ *   自己不做系统栏适配，于是 IME inset 能完整传到 Compose。
+ * - 面板底边只由 `imePadding()` 一处决定：键盘没弹=贴屏幕底，键盘弹出=贴键盘上沿。
+ *   不做「系统上推 + imePadding」两套位移，所以不会出现「先弹上去、过一会儿又掉下来」的跳动。
+ * - 视觉仍按官方 DialogDefaults：纯白底、32dp 圆角、24dp 内距、左右 12dp 外距。
  */
 @Composable
 private fun DemuSheetDialog(
@@ -469,24 +471,49 @@ private fun DemuSheetDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    OverlayDialog(
-        show = true,
-        title = title,
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        outsideMargin = DpSize(
-            DialogDefaults.outsideMargin.width,
-            DialogDefaults.outsideMargin.height,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
         ),
-        insideMargin = DialogDefaults.insideMargin,
-        maxWidth = DialogDefaults.MaxWidth,
-        largeScreen = false,
-        cornerRadius = null,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = content,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.42f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(DialogDefaults.backgroundColor())
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {}
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(14.dp))
+                content()
+            }
+        }
     }
 }
 
