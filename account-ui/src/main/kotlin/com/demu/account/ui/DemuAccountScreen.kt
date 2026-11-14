@@ -1,6 +1,5 @@
 package com.demu.account.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -92,11 +92,6 @@ fun DemuAccountScreen(
     var loading by remember { mutableStateOf(false) }
     var cooldown by remember { mutableIntStateOf(0) }
     var formError by remember { mutableStateOf<String?>(null) }
-    // 三级页（注册 / 重置密码）返回登录，登录页本身由调用方决定是否关闭
-    BackHandler(enabled = mode != DemuAuthMode.Login) {
-        mode = DemuAuthMode.Login
-        formError = null
-    }
     val scope = rememberCoroutineScope()
 
     fun resetError() {
@@ -233,7 +228,8 @@ fun DemuAccountScreen(
         val scroll = MiuixScrollBehavior()
         if (!embedded) {
             TopAppBar(
-                title = "",
+                title = "Demu 账户",
+                largeTitle = "Demu 账户",
                 scrollBehavior = scroll,
                 navigationIcon = {
                     IconButton(onClick = onClose) {
@@ -247,37 +243,53 @@ fun DemuAccountScreen(
             )
         }
 
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .imePadding(),
+        ) {
             Column(
                 Modifier
                     .fillMaxWidth()
                     .nestedScroll(scroll.nestedScrollConnection)
-                    .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 40.dp),
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 4.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Spacer(Modifier.height(4.dp))
+                BrandHeader(subtitle)
                 Spacer(Modifier.height(16.dp))
-                // DemuSteps 同款：大标题在卡片外，卡片里只放表单
+
+                Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp) {
+                    Column(Modifier.padding(20.dp)) {
                 Text(
-                    text = "Demu 账户",
-                    fontSize = 30.sp,
+                    text = when (mode) {
+                        DemuAuthMode.Login -> "登录Demu账户"
+                        DemuAuthMode.Register -> "注册Demu账户"
+                        DemuAuthMode.Reset -> "重置密码"
+                    },
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.onBackground,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    text = subtitle,
-                    fontSize = 14.sp,
+                    text = when (mode) {
+                        DemuAuthMode.Login -> "登录后设备与配置归入 Demu 账户"
+                        DemuAuthMode.Register -> "使用邮箱注册，验证码 10 分钟内有效"
+                        DemuAuthMode.Reset -> "输入绑定邮箱或用户名获取验证码，重置后自动登录"
+                    },
+                    style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(24.dp))
-
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(20.dp)) {
+                Spacer(Modifier.height(20.dp))
 
                 formError?.let { message ->
                     Text(
