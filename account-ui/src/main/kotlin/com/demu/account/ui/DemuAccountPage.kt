@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,18 +26,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Button
@@ -54,6 +63,9 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Contacts
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.layout.DialogDefaults
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -73,9 +85,17 @@ fun DemuAccountPage(
     onUpdateNickname: ((String) -> Unit)? = null,
     onPickAvatar: (() -> Unit)? = null,
     onActivate: (() -> Unit)? = null,
+    /** 发送换绑邮箱验证码：target="old" 发到当前邮箱、"new" 发到 newEmail；成功返回提示文案，失败抛异常 */
+    onSendEmailCode: (suspend (target: String, newEmail: String) -> String)? = null,
+    /** 提交换绑：oldCode 旧邮箱验证码 + newCode 新邮箱验证码 + newEmail；成功返回最新资料，失败抛异常 */
+    onChangeEmail: (suspend (oldCode: String, newCode: String, newEmail: String) -> DemuProfile)? = null,
     savingNickname: Boolean = false,
     logoutHint: String = "",
 ) {
+    val scope = rememberCoroutineScope()
+    var showEmailChange by remember { mutableStateOf(false) }
+    var emailOverride by remember { mutableStateOf("") }
+    val currentEmail = emailOverride.ifBlank { profile.email }
     val scroll = MiuixScrollBehavior()
     val sScroll = rememberScrollState()
     var editNickname by remember { mutableStateOf(false) }
@@ -127,43 +147,16 @@ fun DemuAccountPage(
                                 editNickname = true
                             },
                         )
-                        if (editNickname) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                            ) {
-                                TextField(
-                                    value = nicknameInput,
-                                    onValueChange = { nicknameInput = it.take(24) },
-                                    label = "新昵称",
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = { editNickname = false },
-                                        colors = ButtonDefaults.buttonColors(),
-                                        modifier = Modifier.weight(1f),
-                                    ) { Text("取消") }
-                                    Spacer(Modifier.width(12.dp))
-                                    Button(
-                                        onClick = {
-                                            val name = nicknameInput.trim()
-                                            if (name.isNotBlank()) onUpdateNickname(name)
-                                            editNickname = false
-                                        },
-                                        colors = ButtonDefaults.buttonColorsPrimary(),
-                                        enabled = !savingNickname,
-                                        modifier = Modifier.weight(1f),
-                                    ) { Text(if (savingNickname) "保存中…" else "保存") }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                            }
-                        }
                     }
-                    AccountInfoRow("邮箱", profile.email.ifBlank { "-" })
+                    if (onSendEmailCode != null && onChangeEmail != null) {
+                        ArrowPreference(
+                            title = "邮箱",
+                            summary = currentEmail.ifBlank { "点击换绑" },
+                            onClick = { showEmailChange = true },
+                        )
+                    } else {
+                        AccountInfoRow("邮箱", currentEmail.ifBlank { "-" })
+                    }
                     AccountInfoRow("用户名", profile.username.ifBlank { "-" })
                     AccountInfoRow("注册时间", profile.createdAt.replace("T", " ").take(16).ifBlank { "-" })
                 }
@@ -220,6 +213,185 @@ fun DemuAccountPage(
             }
             Spacer(Modifier.height(48.dp))
         }
+
+        // ---------- 昵称弹窗（官方底部贴边，跟随键盘上移） ----------
+        if (editNickname) {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            DemuSheetDialog(title = "修改昵称", onDismiss = { editNickname = false }) {
+                TextField(
+                    value = nicknameInput,
+                    onValueChange = { nicknameInput = it.take(24) },
+                    label = "昵称",
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focus),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    TextButton(
+                        text = "取消",
+                        onClick = { editNickname = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = if (savingNickname) "保存中…" else "保存",
+                        onClick = {
+                            val name = nicknameInput.trim()
+                            if (name.isNotBlank()) onUpdateNickname?.invoke(name)
+                            editNickname = false
+                        },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        enabled = !savingNickname && nicknameInput.trim().isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // ---------- 换绑邮箱弹窗：旧邮箱验证码 + 新邮箱验证码，一个月一次 ----------
+        if (showEmailChange) {
+            var newEmail by remember { mutableStateOf("") }
+            var oldCode by remember { mutableStateOf("") }
+            var newCode by remember { mutableStateOf("") }
+            var busy by remember { mutableStateOf(false) }
+            var hint by remember { mutableStateOf("先向当前邮箱发验证码，再向新邮箱发验证码；一个月只能换一次") }
+            DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false }) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = hint,
+                        style = MiuixTheme.textStyles.body2,
+                        color = DialogDefaults.summaryColor(),
+                    )
+                    TextField(
+                        value = newEmail,
+                        onValueChange = { newEmail = it.trim() },
+                        label = "新邮箱",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = oldCode,
+                        onValueChange = { oldCode = it.take(6) },
+                        label = "旧邮箱验证码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        text = "发送验证码到当前邮箱",
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                hint = try {
+                                    onSendEmailCode?.invoke("old", "") ?: "已发送"
+                                } catch (e: Exception) {
+                                    e.message ?: "发送失败"
+                                }
+                                busy = false
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = newCode,
+                        onValueChange = { newCode = it.take(6) },
+                        label = "新邮箱验证码",
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        text = "发送验证码到新邮箱",
+                        onClick = {
+                            val target = newEmail.trim()
+                            if (target.isBlank()) {
+                                hint = "请先填写新邮箱"
+                            } else {
+                                busy = true
+                                scope.launch {
+                                    hint = try {
+                                        onSendEmailCode?.invoke("new", target) ?: "已发送"
+                                    } catch (e: Exception) {
+                                        e.message ?: "发送失败"
+                                    }
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { if (!busy) showEmailChange = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = if (busy) "提交中…" else "确认换绑",
+                            onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        val fresh = onChangeEmail?.invoke(
+                                            oldCode.trim(), newCode.trim(), newEmail.trim()
+                                        )
+                                        if (fresh != null) {
+                                            emailOverride = fresh.email
+                                            showEmailChange = false
+                                        }
+                                    } catch (e: Exception) {
+                                        hint = e.message ?: "换绑失败"
+                                    }
+                                    busy = false
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = !busy && oldCode.isNotBlank() && newCode.isNotBlank() && newEmail.isNotBlank(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+/** 官方 OverlayDialog 底部贴边弹窗（与 DemuSteps HyperDialog 同款）：imePadding 让内容跟随键盘上移 */
+@Composable
+private fun DemuSheetDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    OverlayDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(DialogDefaults.outsideMargin.width, 24.dp),
+        insideMargin = DialogDefaults.insideMargin,
+        maxWidth = DialogDefaults.MaxWidth,
+        largeScreen = false,
+        cornerRadius = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
     }
 }
 
