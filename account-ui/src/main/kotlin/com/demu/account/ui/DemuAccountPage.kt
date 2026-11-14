@@ -197,13 +197,13 @@ fun DemuAccountPage(
                         Text(
                             text = if (profile.vip && profile.vipExpire > 0)
                                 "剩余 ${demuDaysLeft(profile.vipExpire)}，续期在当前到期时间上叠加"
-                            else "兑换后可用云端课表备份与换机恢复",
+                            else "激活后可用云端课表备份与换机恢复",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         )
                         Spacer(Modifier.height(10.dp))
                         TextButton(
-                            text = if (profile.vip) "续期 / 输入兑换码" else "输入兑换码开通会员",
+                            text = if (profile.vip) "续期 / 输入激活码" else "输入激活码激活",
                             onClick = onActivate,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -268,9 +268,7 @@ fun DemuAccountPage(
             }
         }
 
-        // ---------- 换绑邮箱弹窗：旧邮箱验证码 → 新邮箱 → 新邮箱验证码 ----------
-        // 旧邮箱不输入（账号本来就绑着它，验证码直接发到当前邮箱），
-        // 发送按钮缩到验证码输入框左侧，只显示「获取验证码」，不再是一整行大按钮。
+        // ---------- 换绑邮箱弹窗：当前邮箱验证码 → 新邮箱 → 新邮箱验证码 ----------
         if (showEmailChange) {
             var newEmail by remember { mutableStateOf("") }
             var oldCode by remember { mutableStateOf("") }
@@ -285,11 +283,13 @@ fun DemuAccountPage(
             LaunchedEffect(toast) {
                 if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
             }
-            DemuSheetDialog(title = "换绑邮箱", onDismiss = { if (!busy) showEmailChange = false },
+            DemuSheetDialog(
+                title = "换绑邮箱",
+                onDismiss = { if (!busy) showEmailChange = false },
                 toast = toast,
                 onToastDismiss = { toast = null },
                 footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
+                    // 按钮固定在面板底部，不跟字段一起滚动：键盘再怎么弹都在视野里
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -325,10 +325,10 @@ fun DemuAccountPage(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                }) {
+                },
+            ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -336,7 +336,7 @@ fun DemuAccountPage(
                         style = MiuixTheme.textStyles.body2,
                         color = DialogDefaults.summaryColor(),
                     )
-                    // ① 当前邮箱验证码（不用填旧邮箱）
+                    // ① 当前邮箱验证码（不用填旧邮箱，验证码直接发到当前绑定邮箱）
                     DemuCodeRow(
                         label = "当前邮箱验证码",
                         code = oldCode,
@@ -392,7 +392,6 @@ fun DemuAccountPage(
                             }
                         },
                     )
-                    
                 }
             }
         }
@@ -407,11 +406,12 @@ fun DemuAccountPage(
             LaunchedEffect(toast) {
                 if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
             }
-            DemuSheetDialog(title = "修改密码", onDismiss = { if (!busy) showPwdChange = false },
+            DemuSheetDialog(
+                title = "修改密码",
+                onDismiss = { if (!busy) showPwdChange = false },
                 toast = toast,
                 onToastDismiss = { toast = null },
                 footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -448,10 +448,10 @@ fun DemuAccountPage(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                }) {
+                },
+            ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TextField(
@@ -494,7 +494,6 @@ fun DemuAccountPage(
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    
                 }
             }
         }
@@ -512,11 +511,12 @@ fun DemuAccountPage(
             LaunchedEffect(toast) {
                 if (toast != null) { kotlinx.coroutines.delay(2200); toast = null }
             }
-            DemuSheetDialog(title = "找回密码", onDismiss = { if (!busy) showResetPwd = false },
+            DemuSheetDialog(
+                title = "找回密码",
+                onDismiss = { if (!busy) showResetPwd = false },
                 toast = toast,
                 onToastDismiss = { toast = null },
                 footer = {
-                    // 按钮固定在面板底部，不跟字段一起滚动
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -555,10 +555,10 @@ fun DemuAccountPage(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                }) {
+                },
+            ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -602,13 +602,11 @@ fun DemuAccountPage(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    
                 }
             }
         }
     }
 }
-
 
 /**
  * 底部输入弹窗 —— 真正的全屏 `Dialog` 窗口（不是 Miuix OverlayDialog 的 Popup）：
@@ -657,12 +655,12 @@ private fun DemuSheetDialog(
             // 所以直接读 constraints.maxHeight 就是「键盘上沿到屏幕顶」的真实剩余高度。
             // 之前手动读 WindowInsets.ime 再减一次，Dialog 窗口拿不到 insets 时算出全屏高，
             // 面板就会被键盘顶出屏幕（表现为弹窗整体上移、标题被裁）。
-            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 44.dp
+            val panelMaxHeight = with(density) { constraints.maxHeight.toDp() } - 12.dp
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     // 小米原生弹窗口径：左右 16dp、底部离屏幕/键盘 24dp、圆角 32dp
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 44.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
                     .heightIn(max = panelMaxHeight.coerceAtLeast(180.dp))
                     .clip(RoundedCornerShape(32.dp))
                     .background(DialogDefaults.backgroundColor())
