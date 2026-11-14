@@ -7,6 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -123,7 +128,6 @@ fun DemuAccountPage(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(sScroll)
-                .imePadding()
                 .padding(paddingValues)
                 .padding(16.dp),
         ) {
@@ -476,10 +480,10 @@ private fun DemuSheetDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 .padding(horizontal = 12.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MiuixTheme.colorScheme.surface)
+                .clip(RoundedCornerShape(32.dp))
+                .background(DialogDefaults.backgroundColor())
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
