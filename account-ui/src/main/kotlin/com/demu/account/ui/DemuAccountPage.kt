@@ -195,13 +195,13 @@ fun DemuAccountPage(
                         Text(
                             text = if (profile.vip && profile.vipExpire > 0)
                                 "剩余 ${demuDaysLeft(profile.vipExpire)}，续期在当前到期时间上叠加"
-                            else "激活后可用云端课表备份与换机恢复",
+                            else "兑换后可用云端课表备份与换机恢复",
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                         )
                         Spacer(Modifier.height(10.dp))
                         TextButton(
-                            text = if (profile.vip) "续期 / 输入激活码" else "输入激活码激活",
+                            text = if (profile.vip) "续期 / 输入兑换码" else "输入兑换码开通会员",
                             onClick = onActivate,
                             modifier = Modifier.fillMaxWidth(),
                         )
