@@ -457,8 +457,11 @@ fun DemuAccountPage(
 
 
 /**
- * 底部弹窗：不用 OverlayDialog 的 Popup（Popup 收不到 IME inset，键盘一弹就飘到屏幕中间），
- * 改为在主窗口内自绘遮罩 + 底部贴边面板；edge-to-edge 下 `imePadding()` 让面板底边精确贴在键盘上沿。
+ * 底部弹窗 —— 直接用 Miuix 官方 `OverlayDialog`（DemuSteps 的 HyperDialog 同款）：
+ * 官方自带的模糊背景、遮罩、圆角、滑入动画都保留，不自绘。
+ *
+ * 位置交给官方 + 系统：`largeScreen=false` 让面板贴屏幕底，输入法弹出时 Popup 窗口被系统上推，
+ * 正好停在键盘上沿。**这里绝不能再加 imePadding()** —— 那会和系统的上推叠加，把面板甩到屏幕中间。
  */
 @Composable
 private fun DemuSheetDialog(
@@ -466,41 +469,24 @@ private fun DemuSheetDialog(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            ),
-        contentAlignment = Alignment.BottomCenter,
+    OverlayDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss,
+        outsideMargin = DpSize(
+            DialogDefaults.outsideMargin.width,
+            DialogDefaults.outsideMargin.height,
+        ),
+        insideMargin = DialogDefaults.insideMargin,
+        maxWidth = DialogDefaults.MaxWidth,
+        largeScreen = false,
+        cornerRadius = null,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(32.dp))
-                .background(DialogDefaults.backgroundColor())
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {}
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(14.dp))
-            content()
-        }
+            content = content,
+        )
     }
 }
 
