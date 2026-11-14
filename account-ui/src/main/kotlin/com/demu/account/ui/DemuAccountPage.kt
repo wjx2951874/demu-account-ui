@@ -434,7 +434,7 @@ fun DemuAccountPage(
                                                 showPwdChange = false
                                             } catch (e: Exception) {
                                                 toast = (e.message ?: "修改失败") to true
-                                            
+                                            }
                                             busy = false
                                         }
                                     }
@@ -540,7 +540,7 @@ fun DemuAccountPage(
                                                 showResetPwd = false
                                             } catch (e: Exception) {
                                                 toast = (e.message ?: "重置失败") to true
-                                            
+                                            }
                                             busy = false
                                         }
                                     }
