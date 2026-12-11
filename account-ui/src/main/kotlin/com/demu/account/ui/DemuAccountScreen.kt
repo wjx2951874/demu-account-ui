@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +68,9 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -77,6 +80,8 @@ private val USERNAME_RE = Regex("^[a-z0-9_]{4,16}$")
 private val CODE_RE = Regex("^\\d{6}$")
 
 enum class DemuAuthMode { Login, Register, Reset }
+
+private enum class UserCheck { Idle, Checking, Available, Taken }
 
 /**
  * 统一的 Demu 登录/注册/忘记密码页（共享库基线）。
@@ -114,6 +119,10 @@ fun DemuAccountScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     var agreed by remember { mutableStateOf(false) }
     var legalDoc by remember { mutableStateOf<LegalDoc?>(null) }
+    var regStep by remember { mutableIntStateOf(1) }
+    var avatarDataUrl by remember { mutableStateOf<String?>(null) }
+    var userCheck by remember { mutableStateOf(UserCheck.Idle) }
+    var createdSession by remember { mutableStateOf<DemuSession?>(null) }
     val scope = rememberCoroutineScope()
 
     fun resetError() { formError = null }
@@ -123,12 +132,23 @@ fun DemuAccountScreen(
         mode = target
         identifier = ""; email = ""; username = ""; nickname = ""
         password = ""; code = ""; agreed = false
+        regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
         formError = null
     }
 
     fun checkPassword(): Boolean {
-        if (password.length !in 6..64) {
-            fail("密码长度需为 6-64 位")
+        val pw = password
+        if (pw.length !in 6..16) {
+            fail("密码长度需为 6-16 位")
+            return false
+        }
+        var kinds = 0
+        if (Regex("[a-z]").containsMatchIn(pw)) kinds++
+        if (Regex("[A-Z]").containsMatchIn(pw)) kinds++
+        if (Regex("[0-9]").containsMatchIn(pw)) kinds++
+        if (Regex("[^A-Za-z0-9]").containsMatchIn(pw)) kinds++
+        if (kinds < 2) {
+            fail("密码需包含大小写字母、数字、特殊字符中的至少两类")
             return false
         }
         return true
@@ -186,24 +206,48 @@ fun DemuAccountScreen(
         }
     }
 
-    fun register() {
-        if (!EMAIL_RE.matches(email.trim())) {
-            fail("请输入正确的邮箱格式")
-            return
+    // ---------- 注册三步：① 用户名/邮箱/验证码 ② 设密码创建 ③ 头像昵称 ----------
+    val pickAvatar = rememberAvatarPicker { avatarDataUrl = it }
+
+    LaunchedEffect(username) {
+        val u = username.trim()
+        if (u.isBlank()) { userCheck = UserCheck.Idle; return@LaunchedEffect }
+        userCheck = UserCheck.Checking
+        delay(500)
+        try {
+            userCheck = if (api.checkUsername(u)) UserCheck.Available else UserCheck.Taken
+        } catch (e: Exception) {
+            userCheck = UserCheck.Idle
+            fail(e.message ?: "用户名检测失败")
         }
+    }
+
+    fun stepOneNext() {
         if (!USERNAME_RE.matches(username.trim())) {
             fail("用户名需为 4-16 位小写字母、数字或下划线")
             return
         }
-        if (!checkPassword()) return
+        if (userCheck != UserCheck.Available) {
+            fail("该用户名不可用，请更换")
+            return
+        }
+        if (!EMAIL_RE.matches(email.trim())) {
+            fail("请输入正确的邮箱格式")
+            return
+        }
         if (!CODE_RE.matches(code.trim())) {
             fail("请输入 6 位数字验证码")
             return
         }
-        if (nickname.trim().length > 32) {
-            fail("昵称最长 32 字符")
+        if (!agreed) {
+            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
             return
         }
+        regStep = 2
+    }
+
+    fun submitCreate() {
+        if (!checkPassword()) return
         if (!agreed) {
             fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
             return
@@ -212,17 +256,35 @@ fun DemuAccountScreen(
         formError = null
         scope.launch {
             try {
-                onLoggedIn(
-                    api.register(
-                        email = email.trim(),
-                        password = password,
-                        username = username.trim(),
-                        code = code.trim(),
-                        nickname = nickname.trim(),
-                    )
+                createdSession = api.register(
+                    email = email.trim(),
+                    password = password,
+                    username = username.trim(),
+                    code = code.trim(),
+                    nickname = "",
                 )
+                regStep = 3
             } catch (e: Exception) {
                 fail(e.message ?: "注册失败，请稍后重试")
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun finishProfile(skip: Boolean) {
+        val session = createdSession ?: return
+        loading = true
+        formError = null
+        scope.launch {
+            try {
+                if (!skip) {
+                    if (nickname.trim().isNotEmpty()) api.updateNickname(nickname.trim())
+                    avatarDataUrl?.let { api.updateAvatar(it) }
+                }
+                onLoggedIn(session)
+            } catch (e: Exception) {
+                fail(e.message ?: "资料保存失败")
             } finally {
                 loading = false
             }
@@ -387,85 +449,130 @@ fun DemuAccountScreen(
                     }
 
                     DemuAuthMode.Register -> {
-                        // 账户信息分组
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
-                            Column(Modifier.padding(16.dp)) {
-                                GroupTitle("账户信息")
-                                TextField(
-                                    value = email,
-                                    onValueChange = { email = it; resetError() },
-                                    label = "邮箱",
-                                    singleLine = true,
-                                    enabled = !loading,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                TextField(
-                                    value = username,
-                                    onValueChange = { username = it; resetError() },
-                                    label = "用户名（4-16 位小写字母/数字/下划线）",
-                                    singleLine = true,
-                                    enabled = !loading,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                PasswordField(
-                                    value = password,
-                                    onValueChange = { password = it; resetError() },
-                                    visible = passwordVisible,
-                                    onVisibleChange = { passwordVisible = it },
-                                    enabled = !loading,
-                                    label = "密码（6-64 位）",
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                TextField(
-                                    value = nickname,
-                                    onValueChange = { nickname = it; resetError() },
-                                    label = "昵称（可选）",
-                                    singleLine = true,
-                                    enabled = !loading,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "昵称只用于展示，留空会使用邮箱前缀。",
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.5f),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                        when (regStep) {
+                            1 -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        GroupTitle("创建账户")
+                                        FormError(formError)
+                                        TextField(
+                                            value = username,
+                                            onValueChange = { username = it; resetError() },
+                                            label = "用户名（4-16 位小写字母/数字/下划线）",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                            trailingIcon = { UserCheckIcon(userCheck) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        TextField(
+                                            value = email,
+                                            onValueChange = { email = it; resetError() },
+                                            label = "邮箱",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        CodeRow(
+                                            code = code,
+                                            onCodeChange = { code = it.take(6); resetError() },
+                                            enabled = !loading,
+                                            cooldown = cooldown,
+                                            onSend = { sendCode(email, reset = false) },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        AgreementRow(
+                                            checked = agreed,
+                                            onCheckedChange = { agreed = it },
+                                            onOpen = { legalDoc = it },
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = { stepOneNext() },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("下一步")
+                                        }
+                                    }
+                                }
                             }
-                        }
 
-                        Spacer(Modifier.height(12.dp))
+                            2 -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(Modifier.padding(16.dp)) {
+                                        GroupTitle("设置密码")
+                                        FormError(formError)
+                                        PasswordField(
+                                            value = password,
+                                            onValueChange = { password = it; resetError() },
+                                            visible = passwordVisible,
+                                            onVisibleChange = { passwordVisible = it },
+                                            enabled = !loading,
+                                            label = "密码（6-16 位，至少两类）",
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = { submitCreate() },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("创建账户")
+                                        }
+                                        TextButton(
+                                            text = "返回上一步",
+                                            onClick = { regStep = 1 },
+                                            colors = ButtonDefaults.textButtonColors(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+                            }
 
-                        // 安全验证分组
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
-                            Column(Modifier.padding(16.dp)) {
-                                GroupTitle("安全验证")
-                                FormError(formError)
-                                CodeRow(
-                                    code = code,
-                                    onCodeChange = { code = it.take(6); resetError() },
-                                    enabled = !loading,
-                                    cooldown = cooldown,
-                                    onSend = { sendCode(email, reset = false) },
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                AgreementRow(
-                                    checked = agreed,
-                                    onCheckedChange = { agreed = it },
-                                    onOpen = { legalDoc = it },
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Button(
-                                    onClick = { register() },
-                                    enabled = !loading,
-                                    colors = ButtonDefaults.buttonColorsPrimary(),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("注册并登录")
+                            else -> {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                    Column(
+                                        Modifier.padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        GroupTitle("完善资料")
+                                        FormError(formError)
+                                        DemuAccountAvatar(
+                                            avatarUrl = avatarDataUrl ?: "",
+                                            name = nickname.ifBlank { username },
+                                            size = 88,
+                                            onClick = pickAvatar,
+                                        )
+                                        Spacer(Modifier.height(16.dp))
+                                        TextField(
+                                            value = nickname,
+                                            onValueChange = { nickname = it; resetError() },
+                                            label = "昵称（可选）",
+                                            singleLine = true,
+                                            enabled = !loading,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        Button(
+                                            onClick = { finishProfile(skip = false) },
+                                            enabled = !loading,
+                                            colors = ButtonDefaults.buttonColorsPrimary(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text("完成")
+                                        }
+                                        TextButton(
+                                            text = "跳过",
+                                            onClick = { finishProfile(skip = true) },
+                                            colors = ButtonDefaults.textButtonColors(),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -499,7 +606,7 @@ fun DemuAccountScreen(
                                     visible = passwordVisible,
                                     onVisibleChange = { passwordVisible = it },
                                     enabled = !loading,
-                                    label = "新密码（6-64 位）",
+                                    label = "新密码（6-16 位，至少两类）",
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Button(
@@ -629,6 +736,24 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UserCheckIcon(state: UserCheck) {
+    when (state) {
+        UserCheck.Checking -> InfiniteProgressIndicator(size = 20.dp)
+        UserCheck.Available -> Icon(
+            imageVector = MiuixIcons.Ok,
+            contentDescription = "用户名可用",
+            tint = Color(0xFF34C759),
+        )
+        UserCheck.Taken -> Icon(
+            imageVector = MiuixIcons.Close,
+            contentDescription = "用户名不可用",
+            tint = Color(0xFFE5484D),
+        )
+        UserCheck.Idle -> Unit
     }
 }
 
