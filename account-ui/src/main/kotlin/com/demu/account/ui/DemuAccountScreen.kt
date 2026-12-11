@@ -4,6 +4,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -83,6 +86,24 @@ enum class DemuAuthMode { Login, Register, Reset }
 
 private enum class UserCheck { Idle, Checking, Available, Taken }
 
+private data class PasswordRules(
+    val lengthOk: Boolean,
+    val kindsOk: Boolean,
+    val match: Boolean,
+)
+
+private fun evaluatePassword(pw: String, confirm: String): PasswordRules {
+    val lengthOk = pw.length in 6..16
+    var kinds = 0
+    if (Regex("[a-z]").containsMatchIn(pw)) kinds++
+    if (Regex("[A-Z]").containsMatchIn(pw)) kinds++
+    if (Regex("[0-9]").containsMatchIn(pw)) kinds++
+    if (Regex("[^A-Za-z0-9]").containsMatchIn(pw)) kinds++
+    val kindsOk = kinds >= 2
+    val match = confirm.isNotEmpty() && confirm == pw
+    return PasswordRules(lengthOk, kindsOk, match)
+}
+
 /**
  * 统一的 Demu 登录/注册/忘记密码页（共享库基线）。
  *
@@ -112,6 +133,7 @@ fun DemuAccountScreen(
     var username by remember { mutableStateOf("") }
     var nickname by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -131,23 +153,18 @@ fun DemuAccountScreen(
     fun switchMode(target: DemuAuthMode) {
         mode = target
         identifier = ""; email = ""; username = ""; nickname = ""
-        password = ""; code = ""; agreed = false
+        password = ""; confirmPassword = ""; code = ""; agreed = false
         regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
         formError = null
     }
 
     fun checkPassword(): Boolean {
-        val pw = password
-        if (pw.length !in 6..16) {
+        val r = evaluatePassword(password, confirmPassword)
+        if (!r.lengthOk) {
             fail("密码长度需为 6-16 位")
             return false
         }
-        var kinds = 0
-        if (Regex("[a-z]").containsMatchIn(pw)) kinds++
-        if (Regex("[A-Z]").containsMatchIn(pw)) kinds++
-        if (Regex("[0-9]").containsMatchIn(pw)) kinds++
-        if (Regex("[^A-Za-z0-9]").containsMatchIn(pw)) kinds++
-        if (kinds < 2) {
+        if (!r.kindsOk) {
             fail("密码需包含大小写字母、数字、特殊字符中的至少两类")
             return false
         }
@@ -248,6 +265,10 @@ fun DemuAccountScreen(
 
     fun submitCreate() {
         if (!checkPassword()) return
+        if (!evaluatePassword(password, confirmPassword).match) {
+            fail("两次输入的密码不一致")
+            return
+        }
         if (!agreed) {
             fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
             return
@@ -513,9 +534,19 @@ fun DemuAccountScreen(
                                             visible = passwordVisible,
                                             onVisibleChange = { passwordVisible = it },
                                             enabled = !loading,
-                                            label = "密码（6-16 位，至少两类）",
+                                            label = "密码",
                                         )
                                         Spacer(Modifier.height(12.dp))
+                                        PasswordField(
+                                            value = confirmPassword,
+                                            onValueChange = { confirmPassword = it; resetError() },
+                                            visible = passwordVisible,
+                                            onVisibleChange = { passwordVisible = it },
+                                            enabled = !loading,
+                                            label = "确认密码",
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        PasswordRulesList(evaluatePassword(password, confirmPassword))
                                         Button(
                                             onClick = { submitCreate() },
                                             enabled = !loading,
@@ -552,7 +583,7 @@ fun DemuAccountScreen(
                                         TextField(
                                             value = nickname,
                                             onValueChange = { nickname = it; resetError() },
-                                            label = "昵称（可选）",
+                                            label = "昵称",
                                             singleLine = true,
                                             enabled = !loading,
                                             modifier = Modifier.fillMaxWidth(),
@@ -736,6 +767,41 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PasswordRulesList(rules: PasswordRules) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PasswordRuleRow(rules.lengthOk, "长度 6-16 位")
+        PasswordRuleRow(rules.kindsOk, "包含字母 / 数字 / 特殊字符至少两类")
+        PasswordRuleRow(rules.match, "两次输入一致")
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun PasswordRuleRow(ok: Boolean, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ok) {
+            Icon(
+                imageVector = MiuixIcons.Ok,
+                contentDescription = null,
+                tint = Color(0xFF34C759),
+                modifier = Modifier.size(14.dp),
+            )
+        } else {
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .border(1.5.dp, MiuixTheme.colorScheme.onBackground.copy(alpha = 0.3f), CircleShape),
+            )
+        }
+        Text(
+            text,
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = if (ok) 0.75f else 0.45f),
+        )
     }
 }
 
