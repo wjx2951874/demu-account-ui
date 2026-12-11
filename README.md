@@ -1,6 +1,6 @@
 # Demu Account UI
 
-Demu 统一账户 Compose UI。DemuConnect、DemuSteps 以及后续 Android 项目共用这一套登录/注册/重置密码页面。
+Demu 统一账户 Compose UI。DemuConnect、DemuSteps、DemuSchedule 以及后续 Android 项目共用这一套登录 / 注册 / 重置密码 / 账户信息页面，同一登录方式、同一套 UI。
 
 ## 设计规则
 
@@ -10,25 +10,54 @@ Demu 统一账户 Compose UI。DemuConnect、DemuSteps 以及后续 Android 项�
 - 密码眼睛图标语义：明文时 `Hide`，密文时 `Show`。
 - 不登录也能继续本地使用，由调用方提供 `onClose`。
 
+## 模块结构
+
+- `DemuAccountApi`：网络适配接口，宿主把现有 HTTP 客户端包进去；分认证组与资料 / 头像 / 邮箱密码组。
+- `DemuProfile`：共享账户数据模型（含 `avatarUrl`、`avatarPrevious`、`createdAt`）。
+- `DemuAccountScreen`：登录 / 注册 / 忘记密码全屏页。
+- `DemuAccountPage`：账户信息二级页，含头像菜单。
+- `DemuAccountCard`：未登录 / 已登录账户卡。
+- `InfiniteProgressIndicator`：Miuix 官方通用加载圈（圆环 + 绕轨旋转点）。
+
 ## 接入
 
-1. 实现 `DemuAuthApi`，把各项目现有 HTTP 客户端包进去。
-2. 调用 `DemuAccountScreen(api, onLoggedIn, onClose)`。
-3. `onLoggedIn` 里保存 token，再请求 `/api/auth/me` 获取账户信息。
+1. 实现 `DemuAccountApi`，把各项目现有 HTTP 客户端包进去（指向 `account.handemu.com`）。
+2. 登录页调用 `DemuAccountScreen(api, onLoggedIn, onClose)`，`onLoggedIn` 保存 token。
+3. 已登录后用 `GET /api/auth/me` 映射成 `DemuProfile`，进账户页 `DemuAccountPage`。
 
 ```kotlin
+// 登录 / 注册 / 重置密码页
 DemuAccountScreen(
-    api = object : DemuAuthApi { /* 调 account.handemu.com */ },
+    api = object : DemuAccountApi { /* 调 account.handemu.com */ },
     onLoggedIn = { session -> saveToken(session.token) },
     onClose = { showLogin = false },
 )
+
+// 账户信息二级页
+DemuAccountPage(
+    api = accountApi,
+    profile = me,
+    onBack = { navBack() },
+    onLogout = { logout() },
+    onSessionUpdated = { session -> saveToken(session.token) },
+    // 业务定制（如会员卡）通过插槽注入，库内不耦合
+    extraContent = { /* 可选 */ },
+)
 ```
+
+### 头像菜单
+
+点头像先弹 MIUI 风格菜单，三个动作：
+
+- **修改头像**：库内自带相册选图，缩放到 320px、JPEG 82%、base64 data URL 后上传；相册取消不会清空旧头像。
+- **恢复上一次头像**：后端把 `avatar_previous` 回填为当前头像；无历史时该项禁用。
+- **清除头像**：当前头像移入历史，可再恢复。
 
 ## 构建
 
-`account-ui` 是 Android library module。当前用 AGP 9.4.1、compileSdk 37、Miuix 0.9.4，和 DemuConnect 保持一致。
+`account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37、Miuix 0.9.4，与各工程保持一致。
 
-后续可以用 JitPack 发布：
+后续可用 JitPack 发布：
 
 ```kotlin
 implementation("com.github.wjx2951874:demu-account-ui:<tag>")
