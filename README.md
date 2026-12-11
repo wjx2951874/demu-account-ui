@@ -10,6 +10,27 @@ Demu 统一账户 Compose UI。DemuConnect、DemuSteps、DemuSchedule 以及后�
 - 密码眼睛图标语义：明文时 `Hide`，密文时 `Show`。
 - 不登录也能继续本地使用，由调用方提供 `onClose`。
 
+## 加载态规范（所有工程统一）
+
+所有等待 / 加载场景**只能**用库内 `InfiniteProgressIndicator`（委托 Miuix 官方 `top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator`：整圈同色细线 + 绕轨内圈旋转点），**禁止**自绘 Canvas 圆环 / 黑点，也不再混用其他指示器。
+
+- **整页 / 全屏遮罩加载**（登录、拉资料、云端同步等待）：半透明遮罩 `Box` 居中，尺寸 `28.dp`，颜色跟随主题：
+
+```kotlin
+if (loading) {
+    Box(
+        Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        InfiniteProgressIndicator(size = 28.dp, color = MiuixTheme.colorScheme.onSurface)
+    }
+}
+```
+
+- **卡片 / 区块局部加载**：内联尺寸 `20.dp`，颜色默认 Gray。
+- **按钮 / 弹窗提交 busy**：按钮禁用 + 文案「提交中…」（Miuix `TextButton` 不内嵌圈），不另画指示器。
+- 默认值：环宽 2dp、点半径 2dp，动画 800ms 匀速绕圈，均取官方默认，不要在宿主改。
+
 ## 模块结构
 
 - `DemuAccountApi`：网络适配接口，宿主把现有 HTTP 客户端包进去；分认证组与资料 / 头像 / 邮箱密码组。
