@@ -53,12 +53,18 @@ DemuAccountPage(
 - **恢复上一次头像**：后端把 `avatar_previous` 回填为当前头像；无历史时该项禁用。
 - **清除头像**：当前头像移入历史，可再恢复。
 
-## 构建
+## 构建 / 发布
 
 `account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37、Miuix 0.9.4，与各工程保持一致。
 
-后续可用 JitPack 发布：
+JitPack 依赖（仓库 `wjx2951874/demu-account-ui`，模块 `account-ui`）：
 
 ```kotlin
-implementation("com.github.wjx2951874:demu-account-ui:<tag>")
+// settings.gradle.kts → dependencyResolutionManagement.repositories 加：
+maven { url = uri("https://jitpack.io") }
+
+// app build.gradle.kts：
+implementation("com.github.wjx2951874.demu-account-ui:account-ui:<tag>")
 ```
+
+打 tag 后 JitPack 自动构建；`jitpack.yml` 指定 JDK 17。
