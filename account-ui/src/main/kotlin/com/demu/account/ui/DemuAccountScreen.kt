@@ -142,6 +142,8 @@ fun DemuAccountScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     var agreed by remember { mutableStateOf(false) }
     var legalDoc by remember { mutableStateOf<LegalDoc?>(null) }
+    var showAgreePrompt by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var regStep by remember { mutableIntStateOf(1) }
     var avatarDataUrl by remember { mutableStateOf<String?>(null) }
     var userCheck by remember { mutableStateOf(UserCheck.Idle) }
@@ -156,6 +158,7 @@ fun DemuAccountScreen(
         identifier = ""; email = ""; username = ""; nickname = ""
         password = ""; confirmPassword = ""; code = ""; agreed = false
         regStep = 1; avatarDataUrl = null; userCheck = UserCheck.Idle; createdSession = null
+        showAgreePrompt = false; pendingAction = null
         formError = null
     }
 
@@ -201,25 +204,45 @@ fun DemuAccountScreen(
         }
     }
 
+    fun requireAgreed(action: () -> Unit) {
+        if (agreed) {
+            action()
+        } else {
+            pendingAction = action
+            showAgreePrompt = true
+        }
+    }
+
+    fun agreeAndContinue() {
+        agreed = true
+        showAgreePrompt = false
+        val action = pendingAction
+        pendingAction = null
+        action?.invoke()
+    }
+
+    fun dismissAgreePrompt() {
+        showAgreePrompt = false
+        pendingAction = null
+    }
+
     fun login() {
         if (identifier.isBlank()) {
             fail("请输入邮箱或用户名")
             return
         }
         if (!checkPassword()) return
-        if (!agreed) {
-            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
-            return
-        }
-        loading = true
-        formError = null
-        scope.launch {
-            try {
-                onLoggedIn(api.login(identifier.trim(), password))
-            } catch (e: Exception) {
-                fail(e.message ?: "登录失败，请检查账号密码")
-            } finally {
-                loading = false
+        requireAgreed {
+            loading = true
+            formError = null
+            scope.launch {
+                try {
+                    onLoggedIn(api.login(identifier.trim(), password))
+                } catch (e: Exception) {
+                    fail(e.message ?: "登录失败，请检查账号密码")
+                } finally {
+                    loading = false
+                }
             }
         }
     }
@@ -257,11 +280,7 @@ fun DemuAccountScreen(
             fail("请输入 6 位数字验证码")
             return
         }
-        if (!agreed) {
-            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
-            return
-        }
-        regStep = 2
+        requireAgreed { regStep = 2 }
     }
 
     fun submitCreate() {
@@ -270,26 +289,24 @@ fun DemuAccountScreen(
             fail("两次输入的密码不一致")
             return
         }
-        if (!agreed) {
-            fail("请先阅读并同意《Demu 统一账户服务协议》和《隐私政策》")
-            return
-        }
-        loading = true
-        formError = null
-        scope.launch {
-            try {
-                createdSession = api.register(
-                    email = email.trim(),
-                    password = password,
-                    username = username.trim(),
-                    code = code.trim(),
-                    nickname = "",
-                )
-                regStep = 3
-            } catch (e: Exception) {
-                fail(e.message ?: "注册失败，请稍后重试")
-            } finally {
-                loading = false
+        requireAgreed {
+            loading = true
+            formError = null
+            scope.launch {
+                try {
+                    createdSession = api.register(
+                        email = email.trim(),
+                        password = password,
+                        username = username.trim(),
+                        code = code.trim(),
+                        nickname = "",
+                    )
+                    regStep = 3
+                } catch (e: Exception) {
+                    fail(e.message ?: "注册失败，请稍后重试")
+                } finally {
+                    loading = false
+                }
             }
         }
     }
@@ -675,7 +692,17 @@ fun DemuAccountScreen(
         }
     }
 
-    LegalWebDialog(legalDoc, onDismiss = { legalDoc = null })
+    LegalWebDialog(
+        legalDoc,
+        onDismiss = { legalDoc = null },
+        onAgree = { agreed = true; legalDoc = null },
+    )
+
+    AgreePromptDialog(
+        visible = showAgreePrompt,
+        onAgree = { agreeAndContinue() },
+        onDismiss = { dismissAgreePrompt() },
+    )
 }
 
 enum class LegalDoc(val title: String, val url: String) {
@@ -684,7 +711,7 @@ enum class LegalDoc(val title: String, val url: String) {
 }
 
 @Composable
-private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
+private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit, onAgree: () -> Unit) {
     if (doc == null) return
     val context = LocalContext.current
     val cardBg = DialogDefaults.backgroundColor()
@@ -758,16 +785,67 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
                             .clip(RoundedCornerShape(14.dp)),
                     )
                     Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("关闭")
+                        TextButton(
+                            text = "不同意",
+                            onClick = onDismiss,
+                            colors = ButtonDefaults.textButtonColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = onAgree,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("同意")
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AgreePromptDialog(
+    visible: Boolean,
+    onAgree: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    DemuSheetDialog(
+        title = "服务协议与隐私政策",
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "不同意",
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.textButtonColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = onAgree,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("同意")
+                }
+            }
+        },
+    ) {
+        Text(
+            text = "是否同意《Demu 统一账户服务协议》和《隐私政策》？同意后将自动勾选并继续。",
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.75f),
+        )
     }
 }
 
