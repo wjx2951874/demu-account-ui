@@ -93,7 +93,7 @@ fun DemuAccountScreen(
     api: DemuAccountApi,
     onLoggedIn: (DemuSession) -> Unit,
     onClose: () -> Unit,
-    subtitle: String = "一个账户，连接 DemuSteps、DemuConnect 等所有服务",
+    subtitle: String = "登录 Demu 账户后即可畅享 DemuSteps、DemuConnect 等服务",
     initialMode: DemuAuthMode = DemuAuthMode.Login,
     showRegister: Boolean = true,
     showReset: Boolean = true,
@@ -333,8 +333,8 @@ fun DemuAccountScreen(
 
                 when (mode) {
                     DemuAuthMode.Login -> {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            Column(Modifier.padding(20.dp)) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
                                 FormError(formError)
                                 TextField(
                                     value = identifier,
@@ -388,8 +388,8 @@ fun DemuAccountScreen(
 
                     DemuAuthMode.Register -> {
                         // 账户信息分组
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            Column(Modifier.padding(20.dp)) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
                                 GroupTitle("账户信息")
                                 TextField(
                                     value = email,
@@ -441,8 +441,8 @@ fun DemuAccountScreen(
                         Spacer(Modifier.height(12.dp))
 
                         // 安全验证分组
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            Column(Modifier.padding(20.dp)) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
                                 GroupTitle("安全验证")
                                 FormError(formError)
                                 CodeRow(
@@ -472,8 +472,8 @@ fun DemuAccountScreen(
                     }
 
                     DemuAuthMode.Reset -> {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp) {
-                            Column(Modifier.padding(20.dp)) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                            Column(Modifier.padding(16.dp)) {
                                 FormError(formError)
                                 TextField(
                                     value = identifier,
@@ -636,8 +636,7 @@ private fun LegalWebDialog(doc: LegalDoc?, onDismiss: () -> Unit) {
 private fun GroupTitle(text: String) {
     Text(
         text = text,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = MiuixTheme.textStyles.subtitle,
         color = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.55f),
         modifier = Modifier
             .fillMaxWidth()
@@ -747,11 +746,9 @@ private fun CodeRow(
             onClick = onSend,
             enabled = enabled && cooldown == 0,
             colors = ButtonDefaults.buttonColors(),
-            modifier = Modifier.height(48.dp),
         ) {
             Text(
                 text = if (cooldown > 0) "${cooldown}s" else "发送验证码",
-                fontSize = 13.sp,
                 maxLines = 1,
             )
         }
