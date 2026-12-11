@@ -113,13 +113,14 @@ private fun evaluatePassword(pw: String, confirm: String): PasswordRules {
  * 3. 错误只显示在表单内，不再用弹窗。
  * 4. 协议行固定在主按钮上方；重置态不展示协议。
  * 5. 密码眼睛图标语义固定：明文时显示 Hide，密文时显示 Show。
+ * 6. 副标题只描述当前服务，不点名其他项目；调用方可通过 [subtitle] 传入本服务名称。
  */
 @Composable
 fun DemuAccountScreen(
     api: DemuAccountApi,
     onLoggedIn: (DemuSession) -> Unit,
     onClose: () -> Unit,
-    subtitle: String = "登录 Demu 账户后即可畅享 DemuSteps、DemuConnect 等服务",
+    subtitle: String = "登录 Demu 账户后即可畅享完整服务",
     initialMode: DemuAuthMode = DemuAuthMode.Login,
     showRegister: Boolean = true,
     showReset: Boolean = true,
