@@ -1,5 +1,12 @@
 package com.demu.account.ui
 
+/** 共享账户错误：各项目适配层把自家网络异常映射成这个类型，UI 据此区分状态码 / 结构化错误码。 */
+open class DemuAccountException(
+    message: String,
+    val status: Int = 0,
+    val code: String? = null,
+) : Exception(message)
+
 /** 登录态：token 是 Worker 签发的 JWT，由调用方保存。 */
 data class DemuSession(
     val token: String,
@@ -47,6 +54,8 @@ interface DemuAccountApi {
     suspend fun resetPassword(identifier: String, code: String, password: String): DemuSession
     /** 检测用户名是否可注册：true=未被占用；不可用 / 格式不符抛异常并带可读 message */
     suspend fun checkUsername(username: String): Boolean
+    /** 第一步预检：校验邮箱验证码是否正确，不消费验证码；错误抛异常并带可读 message */
+    suspend fun checkCode(email: String, code: String)
 
     // ---------- 资料 / 头像 ----------
     /** 拉取当前账户资料（含 avatar、avatar_previous） */
