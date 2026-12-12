@@ -80,16 +80,24 @@ DemuAccountPage(
 
 ## 构建 / 发布
 
-`account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37、Miuix 0.9.4，与各工程保持一致。
+`account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37、JDK 21、Miuix 0.9.4，与各工程保持一致。
 
-JitPack 依赖（仓库 `wjx2951874/demu-account-ui`，模块 `account-ui`）：
+产物发布到 **GitHub Packages（私有）**，坐标 `com.handemu:account-ui:1.0.0`。push 到 `main` 或打 `v*` tag 时，`.github/workflows/publish.yml` 用 `GITHUB_TOKEN` 自动发布。
+
+消费方接入（DemuSteps / DemuConnect / DemuSchedule）：
 
 ```kotlin
 // settings.gradle.kts → dependencyResolutionManagement.repositories 加：
-maven { url = uri("https://jitpack.io") }
+maven {
+    url = uri("https://maven.pkg.github.com/wjx2951874/demu-account-ui")
+    credentials {
+        username = System.getenv("GPR_USER") ?: ""
+        password = System.getenv("GPR_TOKEN") ?: ""
+    }
+}
 
 // app build.gradle.kts：
-implementation("com.github.wjx2951874.demu-account-ui:account-ui:<tag>")
+implementation("com.handemu:account-ui:1.0.0")
 ```
 
-打 tag 后 JitPack 自动构建；`jitpack.yml` 指定 JDK 17。
+本地构建 / 发布：`gradle :account-ui:publishReleasePublicationToMavenLocal`（发到本地 ~/.m2）；GPR 发布任务为 `publishReleasePublicationToGitHubPackagesRepository`。
