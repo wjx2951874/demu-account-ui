@@ -72,6 +72,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private val EMAIL_RE = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 private val USERNAME_RE = Regex("^[a-z0-9_]{4,16}$")
 private val CODE_RE = Regex("^\\d{6}$")
+private const val USERNAME_RULE_TEXT = "用户名需为 4-16 位小写字母、数字或下划线"
 
 enum class DemuAuthMode { Login, Register, Reset }
 
@@ -256,9 +257,14 @@ fun DemuAccountScreen(
     LaunchedEffect(username) {
         val u = username.trim()
         if (u.isBlank()) { userCheck = UserCheck.Idle; usernameHint = null; return@LaunchedEffect }
-        // 还没填成合规格式：保持转圈等待，不发后端、不弹红字、不出红叉
-        if (!USERNAME_RE.matches(u)) { userCheck = UserCheck.Checking; usernameHint = null; return@LaunchedEffect }
+        // 格式不符：不出图标、不发后端，下方给中性灰色规则提示；不弹红叉、不假转圈
+        if (!USERNAME_RE.matches(u)) {
+            userCheck = UserCheck.Invalid
+            usernameHint = USERNAME_RULE_TEXT
+            return@LaunchedEffect
+        }
         userCheck = UserCheck.Checking
+        usernameHint = null
         delay(500)
         try {
             if (api.checkUsername(u)) {
@@ -270,19 +276,22 @@ fun DemuAccountScreen(
             }
         } catch (e: Exception) {
             userCheck = UserCheck.Idle
+            usernameHint = null
         }
     }
 
     fun stepOneNext() {
         if (!USERNAME_RE.matches(username.trim())) {
-            usernameHint = "用户名需为 4-16 位小写字母、数字或下划线"
+            // 格式不符：保持 Invalid 灰色弱提示，不弹红色错误
+            userCheck = UserCheck.Invalid
+            usernameHint = USERNAME_RULE_TEXT
             return
         }
         if (userCheck != UserCheck.Available) {
-            usernameHint = when (userCheck) {
-                UserCheck.Taken -> "该用户名已被占用，换一个试试"
-                UserCheck.Checking -> "用户名校验中，请稍候"
-                else -> "该用户名不可用，请更换"
+            when (userCheck) {
+                UserCheck.Taken -> usernameHint = "该用户名已被占用，换一个试试"
+                UserCheck.Checking -> usernameHint = "用户名校验中，请稍候"
+                else -> usernameHint = USERNAME_RULE_TEXT
             }
             return
         }
@@ -556,7 +565,11 @@ fun DemuAccountScreen(
                                             Text(
                                                 text = usernameHint!!,
                                                 style = MiuixTheme.textStyles.body2,
-                                                color = MiuixTheme.colorScheme.error,
+                                                color = if (userCheck == UserCheck.Taken) {
+                                                    MiuixTheme.colorScheme.error
+                                                } else {
+                                                    MiuixTheme.colorScheme.onBackground.copy(alpha = 0.45f)
+                                                },
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                         }
@@ -906,7 +919,7 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
 @Composable
 private fun UserCheckIcon(state: UserCheck) {
     when (state) {
-        UserCheck.Checking, UserCheck.Invalid -> InfiniteProgressIndicator(
+        UserCheck.Checking -> InfiniteProgressIndicator(
             modifier = Modifier.padding(end = 16.dp),
             size = 20.dp,
             color = MiuixTheme.colorScheme.onSurface,
@@ -923,7 +936,7 @@ private fun UserCheckIcon(state: UserCheck) {
             tint = Color(0xFFE5484D),
             modifier = Modifier.padding(end = 16.dp),
         )
-        UserCheck.Idle -> Unit
+        UserCheck.Idle, UserCheck.Invalid -> Unit
     }
 }
 
