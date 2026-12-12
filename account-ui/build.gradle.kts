@@ -59,15 +59,5 @@ afterEvaluate {
                 from(components["release"])
             }
         }
-        repositories {
-            maven {
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/wjx2951874/demu-account-ui")
-                credentials {
-                    username = System.getenv("GPR_USER") ?: ""
-                    password = System.getenv("GPR_TOKEN") ?: ""
-                }
-            }
-        }
     }
 }
