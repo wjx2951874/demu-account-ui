@@ -138,6 +138,7 @@ private data class FansGatePanel(
     val color: androidx.compose.ui.graphics.Color,
 )
 
+@Composable
 private fun fansGatePanel(
     busy: Boolean,
     result: DemuFanGate.Result?,
