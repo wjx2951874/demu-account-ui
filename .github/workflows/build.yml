@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.7.1"
+
+      - name: Install Android SDK 37.2
+        run: |
+          SDKMAN=$(ls -d "$ANDROID_HOME/cmdline-tools/latest/bin" 2>/dev/null || ls -d "$ANDROID_HOME/cmdline-tools/"*/bin 2>/dev/null | head -1)
+          yes | "$SDKMAN/sdkmanager" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMAN/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "platform-tools" > /dev/null 2>&1 || true
+          ls "$ANDROID_HOME/platforms" || true
+
+      - name: Build debug
+        run: ./gradlew :account-ui:assembleDebug --no-daemon --stacktrace
