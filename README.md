@@ -80,9 +80,12 @@ DemuAccountPage(
 
 ## 构建 / 发布
 
-`account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37、JDK 21、Miuix 0.9.4，与各工程保持一致。
+`account-ui` 是 Android library module。AGP 9.4.1、compileSdk 37.2、JDK 21、Miuix **0.9.5-rc02**，与各工程保持一致。
 
 产物通过 **JitPack** 从本仓库构建发布（仓库公开）。打 `v*` tag 后 JitPack 自动构建；首次访问需在 JitPack 页面触发一次。
+
+> ⚠️ **版本必须对齐**：本库与消费方主工程必须用同一份 Miuix 编译。历史上 `v1.0.1` 是 0.9.4 打的包，而主工程已升 0.9.5-rc02，依赖调解取高版本后 `Scaffold`/`TopAppBar`/`Dialog` 签名不匹配，**只有整页账户页会 `NoSuchMethodError` 闪退**，`DemuAccountCard` 这类简单卡片不崩——很容易误判成业务 bug。
+> 接入前先查这条依赖的 pom 声明的 `top.yukonga.miuix.kmp` 版本，与主工程 `libs.versions.toml` 比对。
 
 消费方接入（DemuSteps / DemuConnect / DemuSchedule）：
 
@@ -91,7 +94,9 @@ DemuAccountPage(
 maven { url = uri("https://jitpack.io") }
 
 // app build.gradle.kts：
-implementation("com.github.wjx2951874.demu-account-ui:account-ui:v1.0.0")
+implementation("com.github.wjx2951874:demu-account-ui:v1.0.2")
 ```
+
+另一种更稳的接法是源码就地编译：把 `account-ui/src/main/java` 下的包直接放进 App 的 `app/src/main/java`，跟随主工程一起编译（`demu-note-android` 用的就是这套），彻底避免二进制与主工程 Miuix 版本漂移。
 
 本地构建 / 发布到本地 ~/.m2：`./gradlew :account-ui:publishReleasePublicationToMavenLocal`。
