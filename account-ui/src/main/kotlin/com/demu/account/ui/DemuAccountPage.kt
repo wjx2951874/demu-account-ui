@@ -58,9 +58,9 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -292,7 +292,7 @@ fun MiuixBackButton(
 ) {
     IconButton(onClick = onClick) {
         Icon(
-            imageVector = MiuixIcons.Back,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Back),
             contentDescription = contentDescription,
             tint = MiuixTheme.colorScheme.onSurface,
         )
@@ -331,7 +331,7 @@ private fun DemuValueRow(
             Spacer(Modifier.width(6.dp))
         }
         Icon(
-            imageVector = MiuixIcons.ChevronForward,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.35f),
             modifier = Modifier.size(18.dp),

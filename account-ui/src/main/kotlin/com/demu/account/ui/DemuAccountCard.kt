@@ -32,8 +32,8 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronForward
-import top.yukonga.miuix.kmp.icon.extended.Contacts
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -103,7 +103,7 @@ private fun LoginRow(title: String, subtitle: String) {
             )
         }
         Icon(
-            imageVector = MiuixIcons.ChevronForward,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
             modifier = Modifier.size(18.dp),
@@ -184,7 +184,7 @@ private fun ProfileRow(
         }
         if (!large) {
             Icon(
-                imageVector = MiuixIcons.ChevronForward,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.ChevronForward),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onBackground.copy(alpha = 0.4f),
                 modifier = Modifier.size(18.dp),
@@ -229,7 +229,7 @@ fun DemuAccountAvatar(
             )
         } else {
             Icon(
-                imageVector = MiuixIcons.Contacts,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Contacts),
                 contentDescription = null,
                 tint = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier.size((size * 0.55f).dp),

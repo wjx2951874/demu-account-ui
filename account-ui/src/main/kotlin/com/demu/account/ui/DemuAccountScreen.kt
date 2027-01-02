@@ -61,11 +61,11 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Hide
-import top.yukonga.miuix.kmp.icon.extended.Ok
-import top.yukonga.miuix.kmp.icon.extended.Show
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -418,7 +418,7 @@ fun DemuAccountScreen(
                 ) {
                     IconButton(onClick = onClose) {
                         Icon(
-                            imageVector = MiuixIcons.Back,
+                            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Back),
                             contentDescription = "返回",
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
@@ -432,7 +432,7 @@ fun DemuAccountScreen(
                     navigationIcon = {
                         IconButton(onClick = onClose) {
                             Icon(
-                                imageVector = MiuixIcons.Back,
+                                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Back),
                                 contentDescription = "返回",
                                 tint = MiuixTheme.colorScheme.onSurface,
                             )
@@ -896,7 +896,7 @@ private fun PasswordRuleRow(ok: Boolean, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (ok) {
             Icon(
-                imageVector = MiuixIcons.Ok,
+                imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok),
                 contentDescription = null,
                 tint = Color(0xFF34C759),
                 modifier = Modifier.size(14.dp),
@@ -925,13 +925,13 @@ private fun UserCheckIcon(state: UserCheck) {
             color = MiuixTheme.colorScheme.onSurface,
         )
         UserCheck.Available -> Icon(
-            imageVector = MiuixIcons.Ok,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Ok),
             contentDescription = "用户名可用",
             tint = Color(0xFF34C759),
             modifier = Modifier.padding(end = 16.dp),
         )
         UserCheck.Taken -> Icon(
-            imageVector = MiuixIcons.Close,
+            imageVector = rememberMiuixIcon(MiuixIcons.Symbol.Close),
             contentDescription = "用户名已被占用",
             tint = Color(0xFFE5484D),
             modifier = Modifier.padding(end = 16.dp),
@@ -1077,7 +1077,7 @@ private fun PasswordField(
         trailingIcon = {
             IconButton(onClick = { onVisibleChange(!visible) }, enabled = enabled) {
                 Icon(
-                    imageVector = if (visible) MiuixIcons.Hide else MiuixIcons.Show,
+                    imageVector = if (visible) rememberMiuixIcon(MiuixIcons.Symbol.Hide) else rememberMiuixIcon(MiuixIcons.Symbol.Show),
                     contentDescription = if (visible) "隐藏密码" else "显示密码",
                     tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 )
